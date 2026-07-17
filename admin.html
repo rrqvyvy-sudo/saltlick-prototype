@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SALTLICK — Admin · SIIA Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Questrial&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════
+   SALTLICK · ADMIN / KASIR — SIIA STUDIO
+   Sama backend dengan customer menu (index.html) — PocketBase
+   koleksi "orders". Tampilan kanban: Pending → Preparing → Ready.
+   Riwayat (Completed) di tab terpisah.
+   ═══════════════════════════════════════════════════════════ */
+:root{
+  --amber:#c7bba6; --amber-soft:rgba(199,187,166,.85);
+  --ember:#5f452c; --olive:#4d4d31; --cream:#e8e0d2;
+  --ink:#141411; --bg:#0e0d0b;
+  --txt:rgba(245,241,235,.97); --txt-2:rgba(232,224,210,.66); --txt-3:rgba(232,224,210,.4);
+  --glass:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+  --stroke:rgba(255,255,255,.12); --stroke-soft:rgba(255,255,255,.07);
+  --blur:blur(16px) saturate(140%);
+  --ease:cubic-bezier(.32,.72,.28,1);
+  --good:#7fae82; --warn:#d9a441; --bad:#c96a5a;
+  --sans:'Jost',system-ui,sans-serif;
+  --mono:'Century Gothic','Questrial',var(--sans);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:var(--sans);color:var(--txt);background:var(--bg);
+  min-height:100vh;min-height:100dvh;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+.glass{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border:1px solid var(--stroke)}
+
+/* ── Top bar ─────────────────────────────────── */
+.top{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:16px 22px;border-bottom:1px solid var(--stroke-soft);
+  background:rgba(14,13,11,.86);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:22px;height:auto}
+.brand b{font-weight:600;font-size:15px;letter-spacing:.28em;text-transform:uppercase}
+.brand span{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--txt-3);text-transform:uppercase}
+.stats{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+.stat{
+  padding:8px 14px;border-radius:12px;text-align:center;min-width:74px;
+}
+.stat b{display:block;font-size:17px;font-weight:600;font-family:var(--mono)}
+.stat span{font-family:var(--mono);font-size:8px;letter-spacing:.14em;color:var(--txt-3);text-transform:uppercase}
+.liveDot{width:7px;height:7px;border-radius:50%;background:var(--good);flex:none;
+  box-shadow:0 0 0 3px rgba(127,174,130,.18)}
+.liveDot.off{background:var(--bad);box-shadow:0 0 0 3px rgba(201,106,90,.18)}
+.refreshBtn{
+  width:34px;height:34px;border-radius:50%;flex:none;
+  display:flex;align-items:center;justify-content:center;color:var(--txt-2);
+  transition:transform .4s var(--ease);
+}
+.refreshBtn:active{transform:rotate(180deg)}
+.refreshBtn.spin svg{animation:spin .7s linear}
+
+/* ── notification sound toggle ──────────────────── */
+.notifBtn{
+  width:34px;height:34px;border-radius:50%;flex:none;
+  display:flex;align-items:center;justify-content:center;color:var(--good);
+  border:1px solid var(--stroke-soft);transition:transform .25s var(--ease);
+}
+.notifBtn:active{transform:scale(.88)}
+.notifBtn .ic-off{display:none}
+.notifBtn:not(.on){color:var(--txt-3)}
+.notifBtn:not(.on) .ic-on{display:none}
+.notifBtn:not(.on) .ic-off{display:block}
+
+/* ── new-order banner (bukan yg di dalam kartu — ini alert atas layar) */
+.orderToast{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-140%);
+  z-index:60;display:flex;align-items:center;gap:12px;
+  padding:14px 20px;border-radius:16px;max-width:calc(100vw - 32px);
+  background:linear-gradient(140deg,var(--cream),var(--amber));color:var(--ink);
+  box-shadow:0 20px 40px -12px rgba(0,0,0,.5);
+  transition:transform .4s var(--ease);
+  font-family:'Century Gothic','Questrial',var(--sans);text-transform:uppercase;
+  font-size:11.5px;letter-spacing:.06em;
+}
+.orderToast.on{transform:translateX(-50%) translateY(0)}
+.orderToast b{font-weight:700}
+.orderToast .bell{flex:none;animation:ring 1s ease 2}
+@keyframes ring{
+  0%,100%{transform:rotate(0)}
+  10%{transform:rotate(-14deg)} 20%{transform:rotate(11deg)}
+  30%{transform:rotate(-9deg)} 40%{transform:rotate(7deg)}
+  50%{transform:rotate(-4deg)} 60%{transform:rotate(0)}
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Tabs ────────────────────────────────────── */
+.tabs{display:flex;gap:8px;padding:14px 22px 0;flex-wrap:wrap}
+.tab{
+  padding:9px 16px;border-radius:999px;font-size:11px;font-weight:500;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--txt-2);
+  border:1px solid var(--stroke-soft);transition:all .25s var(--ease);
+}
+.tab.on{background:var(--cream);color:var(--ink);border-color:var(--cream);font-weight:600}
+.tab .n{opacity:.7;margin-left:5px}
+
+/* ── Board (kanban) ──────────────────────────── */
+.board{
+  display:grid;gap:16px;padding:18px 22px 40px;
+  grid-template-columns:repeat(3,1fr);
+}
+@media (max-width:880px){.board{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.col-head{display:flex;align-items:center;gap:8px;padding:2px 4px 4px}
+.col-head .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.col-head b{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.col-head .n{font-family:var(--mono);font-size:11px;color:var(--txt-3)}
+.col-pending .dot{background:var(--warn)}
+.col-preparing .dot{background:#8aa8c9}
+.col-ready .dot{background:var(--good)}
+
+/* ── Order card ──────────────────────────────── */
+.card{
+  border-radius:18px;padding:16px;
+  box-shadow:0 14px 30px -18px rgba(0,0,0,.7);
+  animation:cardIn .35s var(--ease);
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.card.fresh{border-color:var(--amber)}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+.card-id{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--txt-3)}
+.card-tbl{
+  font-family:var(--mono);font-weight:600;font-size:13px;letter-spacing:.05em;
+  background:rgba(255,255,255,.07);border-radius:8px;padding:3px 9px;white-space:nowrap;
+}
+.card-time{font-family:var(--mono);font-size:9.5px;color:var(--txt-3);white-space:nowrap;text-align:right}
+.card-time b{display:block;color:var(--txt-2);font-size:11px}
+.card-name{font-size:12.5px;font-weight:500;margin-bottom:8px;color:var(--txt-2)}
+.card-items{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.item-row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
+.item-row .nm{color:var(--txt-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item-row .qty{font-family:var(--mono);color:var(--amber);flex:none}
+.card-note{
+  font-size:10.5px;color:var(--warn);background:rgba(217,164,65,.1);
+  border-radius:8px;padding:6px 9px;margin-bottom:10px;line-height:1.5;
+}
+.card-foot{display:flex;justify-content:space-between;align-items:center;
+  border-top:1px solid var(--stroke-soft);padding-top:10px;margin-top:2px}
+.card-total{font-family:var(--mono);font-weight:600;font-size:15px}
+.card-total small{font-size:9px;color:var(--txt-3);font-weight:400;margin-left:3px}
+.advBtn{
+  padding:9px 15px;border-radius:11px;font-size:10.5px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;
+  display:flex;align-items:center;gap:6px;transition:transform .25s var(--ease);
+}
+.advBtn:active{transform:scale(.94)}
+.advBtn.start{background:linear-gradient(140deg,var(--cream),var(--amber));color:var(--ink)}
+.advBtn.ready{background:linear-gradient(140deg,#a9c7ac,#7fae82);color:var(--ink)}
+.advBtn.done{background:rgba(255,255,255,.08);color:var(--txt-2);border:1px solid var(--stroke)}
+
+.empty-col{
+  padding:30px 14px;text-align:center;color:var(--txt-3);font-size:11px;
+  letter-spacing:.06em;line-height:1.8;border:1px dashed var(--stroke-soft);border-radius:16px;
+}
+
+/* ── History (completed) table ──────────────── */
+.history{padding:18px 22px 40px}
+.hist-row{
+  display:grid;grid-template-columns:90px 1fr 90px 90px 110px;gap:12px;align-items:center;
+  padding:13px 16px;border-radius:14px;margin-bottom:8px;font-size:11.5px;
+}
+.hist-row.head{
+  color:var(--txt-3);font-family:var(--mono);font-size:9px;letter-spacing:.14em;
+  text-transform:uppercase;background:none;border:none;padding:0 16px;margin-bottom:4px;
+}
+.hist-row .id{font-family:var(--mono);color:var(--txt-3)}
+.hist-row .total{font-family:var(--mono);font-weight:600;text-align:right}
+.hist-row .status-chip{
+  font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  padding:4px 9px;border-radius:999px;text-align:center;background:rgba(127,174,130,.15);color:var(--good);
+}
+@media (max-width:640px){
+  .hist-row{grid-template-columns:1fr 1fr;grid-template-areas:"id time" "name name" "tbl total";}
+}
+
+.loading,.noresult{padding:60px 20px;text-align:center;color:var(--txt-3);font-size:12px;letter-spacing:.06em}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 729.78 65.84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path fill="var(--cream)" d="m35.43,55.23c2.05-2.93,3.09-6.27,3.09-9.91,0-3.07-.84-6.05-2.49-8.84-.46-.8-1.01-1.57-1.66-2.3-.66-.75-1.48-1.52-2.43-2.29-.97-.8-2.14-1.65-3.46-2.53-1.35-.9-2.94-1.9-4.73-2.97-2.3-1.33-4.24-2.57-5.75-3.69-1.52-1.12-2.78-2.2-3.72-3.21-.99-1.06-1.7-2.13-2.11-3.19-.41-1.05-.61-2.19-.61-3.4,0-2.16.69-4.11,2.04-5.8,1.34-1.68,3.08-2.8,5.16-3.34.3-.06.49-.11.6-.15,0-.06,0-.14,0-.24v-1.82c0-.13-.01-.21-.02-.27-.3,0-.76.06-1.57.24-2.14.46-4.1,1.22-5.84,2.25-1.74,1.03-3.25,2.27-4.47,3.7-1.22,1.42-2.17,3.03-2.82,4.78-.65,1.76-.98,3.65-.98,5.65,0,1.83.23,3.5.68,4.97.44,1.45,1.23,2.9,2.33,4.31,1.12,1.44,2.64,2.91,4.5,4.37,1.89,1.48,4.3,3.11,7.17,4.83,2.26,1.41,4.15,2.65,5.65,3.72,1.53,1.1,2.76,2.15,3.66,3.14.93,1.03,1.6,2.09,1.97,3.15.37,1.05.56,2.18.56,3.38,0,2.59-.87,4.94-2.6,6.96-1.72,2.01-3.92,3.3-6.56,3.83-.43.07-.68.13-.81.17,0,.06-.01.16-.01.3v2c0,.12.01.21.02.26.87,0,1.93-.15,3.21-.43,1.33-.29,2.53-.64,3.57-1.04,3.54-1.43,6.39-3.64,8.44-6.59Z"/>
+    </svg>
+    <div>
+      <b>Saltlick</b><br><span>Admin · Orders</span>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat glass"><b id="statActive">0</b><span>Active</span></div>
+    <div class="stat glass"><b id="statTables">0</b><span>Tables</span></div>
+    <div class="stat glass"><b id="statRevenue">0</b><span>Today IDR ’000</span></div>
+  </div>
+  <span class="liveDot" id="liveDot" title="Live polling"></span>
+  <button class="notifBtn on" id="notifBtn" aria-label="Toggle order sound" title="New-order sound">
+    <svg class="ic-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    <svg class="ic-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M3 3l18 18" stroke="var(--bad)"/></svg>
+  </button>
+  <button class="refreshBtn" id="refreshBtn" aria-label="Refresh now">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+  </button>
+</header>
+
+<div class="orderToast" id="orderToast"></div>
+
+<nav class="tabs">
+  <button class="tab on" data-t="board">Board <span class="n" id="tabActiveN">0</span></button>
+  <button class="tab" data-t="history">History</button>
+</nav>
+
+<main id="board" class="board">
+  <div class="col col-pending">
+    <div class="col-head"><span class="dot"></span><b>Pending</b><span class="n" id="nPending">0</span></div>
+    <div id="colPending"></div>
+  </div>
+  <div class="col col-preparing">
+    <div class="col-head"><span class="dot"></span><b>Preparing</b><span class="n" id="nPreparing">0</span></div>
+    <div id="colPreparing"></div>
+  </div>
+  <div class="col col-ready">
+    <div class="col-head"><span class="dot"></span><b>Ready</b><span class="n" id="nReady">0</span></div>
+    <div id="colReady"></div>
+  </div>
+</main>
+
+<main id="history" class="history" style="display:none">
+  <div class="hist-row head">
+    <span>Order</span><span>Guest</span><span>Table</span><span>Total</span><span>Time</span>
+  </div>
+  <div id="histList"></div>
+</main>
+
+<script>
+/* anonKey memang dirancang untuk dipasang di kode publik (bukan
+   rahasia). Yang WAJIB tidak pernah masuk repo: service_role key.
+   Lihat supabase-schema.sql untuk aturan aksesnya. */
+const CONFIG = {
+  sb:{
+    url:"__SUPABASE_URL__",
+    anonKey:"__SUPABASE_ANON_KEY__"
+  },
+  venue:"saltlick"
+};
+const $ = s => document.querySelector(s);
+
+const SB_URL = CONFIG.sb.url.replace(/\/+$/,"");
+
+/* Header wajib Supabase: anonKey dikirim sebagai apikey + Bearer. */
+function sbHeaders(){
+  return {
+    "Content-Type":"application/json",
+    "apikey":CONFIG.sb.anonKey,
+    "Authorization":"Bearer "+CONFIG.sb.anonKey
+  };
+}
+function sbFetch(path, opts={}){
+  return fetch(SB_URL+path, {...opts, headers:{...sbHeaders(), ...(opts.headers||{})}});
+}
+const fmt = n => Math.round(n).toLocaleString("en-US");
+
+let orders = [];
+let tab = "board";
+let seenIds = new Set();     /* untuk highlight order baru */
+let firstLoad = true;
+
+/* ── notifikasi order baru: chime + banner + (opsional) OS notif ──
+   Chime disintesis via Web Audio — tanpa file audio eksternal,
+   jadi tidak ada dependensi hotlink dan selalu konsisten volumenya. */
+let notifOn = localStorage.getItem("saltlick-admin-notif") !== "off";
+$("#notifBtn").classList.toggle("on", notifOn);
+$("#notifBtn").addEventListener("click", ()=>{
+  notifOn = !notifOn;
+  localStorage.setItem("saltlick-admin-notif", notifOn ? "on" : "off");
+  $("#notifBtn").classList.toggle("on", notifOn);
+  if(notifOn && "Notification" in window && Notification.permission === "default"){
+    Notification.requestPermission();
+  }
+});
+
+let audioCtx = null;
+function chime(){
+  if(!notifOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    const notes = [880, 1318.5]; /* ding–dong, dua nada naik */
+    notes.forEach((freq, i)=>{
+      const t0 = audioCtx.currentTime + i*0.16;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine"; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(0.22, t0+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0+0.5);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t0); osc.stop(t0+0.55);
+    });
+  }catch(e){}
+}
+
+let bannerT;
+function newOrderBanner(o){
+  const el = $("#orderToast");
+  el.innerHTML = `<svg class="bell" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    <span><b>New order</b> — Table ${o.table_number} · ${o.order_number}</span>`;
+  el.classList.add("on");
+  clearTimeout(bannerT);
+  bannerT = setTimeout(()=>el.classList.remove("on"), 5000);
+  if(notifOn && "Notification" in window && Notification.permission === "granted"){
+    new Notification("Saltlick — New order", {body:`Table ${o.table_number} · ${o.order_number}`});
+  }
+}
+
+/* PocketBase "created" sudah diakhiri "Z" (mis. "2026-07-09 07:08:38.048Z")
+   — hanya ganti spasi jadi "T", JANGAN tambah "Z" lagi atau Date jadi Invalid */
+function toDate(iso){ return new Date(iso.replace(" ","T")); }
+function timeAgo(iso){
+  const t = toDate(iso).getTime();
+  const s = Math.max(0, Math.floor((Date.now()-t)/1000));
+  if(s<60) return "just now";
+  const m = Math.floor(s/60);
+  if(m<60) return m+"m ago";
+  const h = Math.floor(m/60);
+  return h+"h "+(m%60)+"m ago";
+}
+function clockOf(iso){
+  return toDate(iso).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+}
+
+/* Backend Supabase ini dipakai bersama prototype SIIA lain (Boy'N'Cow)
+   — filter venue memastikan kasir SALTLICK hanya melihat tiketnya
+   sendiri (dulu difilter lewat prefix "SLK-" di order_number). */
+async function fetchOrders(){
+  const q = "/rest/v1/orders?select=*&venue=eq."+CONFIG.venue+"&order=created.desc&limit=100";
+  const r = await sbFetch(q);
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  return await r.json();
+}
+
+function itemRows(items){
+  return (items||[]).map(it=>`
+    <div class="item-row">
+      <span class="nm">${it.name||"Item"}</span>
+      <span class="qty">×${it.quantity||1}</span>
+    </div>`).join("");
+}
+
+function cardHtml(o, nextLabel, nextClass){
+  const fresh = !seenIds.has(o.id) && !firstLoad;
+  return `
+  <div class="card glass${fresh?" fresh":""}" data-id="${o.id}">
+    <div class="card-top">
+      <div>
+        <div class="card-id">${o.order_number}</div>
+        <span class="card-tbl">Table ${o.table_number}</span>
+      </div>
+      <div class="card-time"><b>${clockOf(o.created)}</b>${timeAgo(o.created)}</div>
+    </div>
+    <div class="card-name">${o.customer_name||"Guest"}</div>
+    <div class="card-items">${itemRows(o.items)}</div>
+    ${o.special_requests?`<div class="card-note">${o.special_requests}</div>`:""}
+    <div class="card-foot">
+      <div class="card-total"><small>IDR</small> ${fmt(o.total)}</div>
+      ${nextLabel?`<button class="advBtn ${nextClass}" data-id="${o.id}" data-next="${nextClass==='start'?'preparing':nextClass==='ready'?'ready':'completed'}">${nextLabel}</button>`:""}
+    </div>
+  </div>`;
+}
+
+function render(){
+  /* order baru = id belum pernah terlihat DAN masih pending — bukan
+     hasil advance status (yang id-nya sudah ada di seenIds) */
+  if(!firstLoad){
+    const fresh = orders.filter(o=>!seenIds.has(o.id) && o.status==="pending");
+    fresh.forEach(o=>{ chime(); newOrderBanner(o); });
+  }
+
+  const active = orders.filter(o=>o.status!=="completed");
+  const byStatus = s => active.filter(o=>o.status===s);
+  const pending = byStatus("pending"), preparing = byStatus("preparing"), ready = byStatus("ready");
+
+  $("#nPending").textContent = pending.length;
+  $("#nPreparing").textContent = preparing.length;
+  $("#nReady").textContent = ready.length;
+  $("#statActive").textContent = active.length;
+  $("#tabActiveN").textContent = active.length;
+  $("#statTables").textContent = new Set(active.map(o=>o.table_number)).size;
+
+  const todayStr = new Date().toISOString().slice(0,10);
+  const revenue = orders
+    .filter(o=>o.status==="completed" && o.created.slice(0,10)===todayStr)
+    .reduce((s,o)=>s+o.total,0);
+  $("#statRevenue").textContent = fmt(revenue/1000);
+
+  $("#colPending").innerHTML = pending.length
+    ? pending.map(o=>cardHtml(o,"Start","start")).join("")
+    : `<div class="empty-col">No pending orders.<br>New tickets appear here.</div>`;
+  $("#colPreparing").innerHTML = preparing.length
+    ? preparing.map(o=>cardHtml(o,"Mark Ready","ready")).join("")
+    : `<div class="empty-col">Nothing on the fire<br>right now.</div>`;
+  $("#colReady").innerHTML = ready.length
+    ? ready.map(o=>cardHtml(o,"Served","done")).join("")
+    : `<div class="empty-col">No dishes waiting<br>to be served.</div>`;
+
+  document.querySelectorAll(".advBtn").forEach(b=>b.addEventListener("click",()=>{
+    advance(b.dataset.id, b.dataset.next);
+  }));
+
+  /* history: semua yang completed, terbaru dulu */
+  const done = orders.filter(o=>o.status==="completed").slice(0,60);
+  $("#histList").innerHTML = done.length ? done.map(o=>`
+    <div class="hist-row glass">
+      <span class="id">${o.order_number}</span>
+      <span>${o.customer_name||"Guest"}</span>
+      <span>Table ${o.table_number}</span>
+      <span class="total">IDR ${fmt(o.total)}</span>
+      <span class="status-chip">${clockOf(o.created)}</span>
+    </div>`).join("") : `<div class="noresult">No completed orders yet.</div>`;
+
+  seenIds = new Set(orders.map(o=>o.id));
+  firstLoad = false;
+}
+
+async function advance(id, next){
+  const btn = document.querySelector(`.advBtn[data-id="${id}"]`);
+  if(btn) btn.style.opacity=".5";
+  try{
+    const r = await sbFetch("/rest/v1/orders?id=eq."+id, {
+      method:"PATCH",
+      body: JSON.stringify({status: next})
+    });
+    if(!r.ok){ console.warn("status update failed:", await r.text()); if(btn) btn.style.opacity="1"; return; }
+    await tick();
+  }catch(e){ if(btn) btn.style.opacity="1"; }
+}
+
+async function tick(){
+  const dot = $("#liveDot");
+  try{
+    orders = await fetchOrders();
+    dot.classList.remove("off");
+    render();
+  }catch(e){
+    dot.classList.add("off");
+  }
+}
+
+$("#refreshBtn").addEventListener("click",()=>{
+  $("#refreshBtn").classList.remove("spin"); void $("#refreshBtn").offsetWidth;
+  $("#refreshBtn").classList.add("spin");
+  tick();
+});
+
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{
+  tab = t.dataset.t;
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===t));
+  $("#board").style.display = tab==="board" ? "grid" : "none";
+  $("#history").style.display = tab==="history" ? "block" : "none";
+}));
+
+tick();
+setInterval(tick, 5000);
+</script>
+</body>
+</html>

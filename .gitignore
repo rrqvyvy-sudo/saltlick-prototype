@@ -1,0 +1,13 @@
+# Cadangan model 3D asli (belum di-optimize) — tidak dipakai web.
+# Sengaja tidak ikut ter-push supaya repo ringan, tapi tetap aman di disk.
+*.bak
+*_original.glb
+
+# Sertifikat dev lokal untuk tes AR/kamera di HP — jangan pernah masuk repo publik.
+dev-cert.pem
+dev-key.pem
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.claude/
